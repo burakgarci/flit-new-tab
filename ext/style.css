@@ -29,7 +29,7 @@ button, input, select { font: inherit; color: inherit; }
 a { color: inherit; }
 svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 [hidden] { display: none !important; }
-:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 1px; }
+:focus-visible { outline: 3px solid var(--accent); outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 1px; }
 
 /* The material: frosted, saturated backdrop; a faint rim and a top highlight drawn inside (no border, so corners stay clean) */
 .g { position: relative; isolation: isolate; border: 0;
@@ -145,7 +145,7 @@ body.drop::after { content: ""; position: fixed; inset: 12px; border: 2px dashed
 /* Controls — Apple fills, no inner borders */
 .field { width: 100%; padding: 10px 14px; border-radius: 12px; border: 0; outline: none; color: var(--fg); background: var(--fill); }
 .field::placeholder { color: var(--fg3); }
-.field:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent); }
+.field:focus { box-shadow: 0 0 0 3px var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent); }
 .btn { flex: none; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 18px; border: 0; border-radius: 999px;
   cursor: pointer; text-decoration: none; font-size: 13.5px; font-weight: 500; color: var(--fg); background: var(--fill); transition: background .15s, filter .15s; }
 .btn:hover { background: var(--fill2); }
@@ -175,7 +175,7 @@ input[type=checkbox]:checked::after { transform: translateX(18px); }
 input[type=checkbox]:disabled { opacity: .4; cursor: default; }
 
 select { width: auto; max-width: 60%; padding: 6px 30px 6px 12px; border-radius: 10px; border: 0; outline: none; color: var(--fg); background: var(--fill); cursor: pointer; }
-select:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent); }
+select:focus-visible { box-shadow: 0 0 0 3px var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent); }
 select option { background: var(--bg); color: var(--fg); }
 @supports (appearance: base-select) {                   /* Chrome 135+: a styled picker; older versions keep the native one */
   select, ::picker(select) { appearance: base-select; }

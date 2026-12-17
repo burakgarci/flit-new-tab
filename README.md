@@ -42,7 +42,7 @@ Flit replaces your browser's new tab page with the links from one bookmark folde
 
 ## Install
 
-**[Chrome Web Store](https://chromewebstore.google.com/detail/ojjhpknoaagdmjedhcimcickmmphnnbj)** — one click. Also works in Edge, Brave, Arc, Opera, Vivaldi and other Chromium browsers (version 120+).
+**[Chrome Web Store](https://chromewebstore.google.com/detail/ojjhpknoaagdmjedhcimcickmmphnnbj)** — one click. Also works in Edge, Brave, Arc, Opera, Vivaldi and other Chromium browsers (version 109+).
 
 From source:
 

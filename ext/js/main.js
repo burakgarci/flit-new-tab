@@ -1,23 +1,23 @@
 // Entry point. boot.js and paint.js have already drawn the cached page; this brings it up to date.
-import { S, init, onChange } from './store.js'
+import { settings, initSettings, onSettingsChange } from './store.js'
 import { loadLang, t } from './i18n.js'
-import { $, settings } from './ui.js'
-import * as L from './links.js'
-import * as B from './bg.js'
+import { $, openSettings } from './ui.js'
+import * as links from './links.js'
+import * as background from './bg.js'
 
-const F = window.FLIT
-const welcome = n => import('./welcome.js').then(m => m.show(n))
-L.onLost(() => welcome(null))
-onChange(() => { loadLang(); L.render(); B.show() })       // settings changed in another tab, device or by import
+const FLIT = window.FLIT
+const showWelcome = folder => import('./welcome.js').then(welcome => welcome.show(folder))
+links.onLost(() => showWelcome(null))
+onSettingsChange(() => { loadLang(); links.render(); background.showBackground() })       // settings changed in another tab, device or by import
 document.addEventListener('flit:lang', () => {
-  F.addLabel = t('addLink')
-  document.querySelectorAll('#add-tile').forEach(b => (b.title = b.ariaLabel = F.addLabel))
+  FLIT.addLabel = t('addLink')
+  document.querySelectorAll('#add-tile').forEach(button => (button.title = button.ariaLabel = FLIT.addLabel))
 })
-$('#gear').onclick = () => settings(null, true)
+$('#gear').onclick = () => openSettings(null, true)
 
-await Promise.all([loadLang(), init()])
-const n = await L.boot()
-if (!n || !(await chrome.storage.local.get('welcomed')).welcomed) welcome(n); else L.legacy(n)
-B.showStored(); B.showCredit()
-if (S.bg.mode === 'image' && S.bg.image === 'bing') B.bing()
-if (location.hash === '#settings') settings()
+await Promise.all([loadLang(), initSettings()])
+const folder = await links.loadFolder()
+if (!folder || !(await chrome.storage.local.get('welcomed')).welcomed) showWelcome(folder); else links.offerLegacyRename(folder)
+background.showStoredImage(); background.showCredit()
+if (settings.bg.mode === 'image' && settings.bg.image === 'bing') background.fetchBingImage()
+if (location.hash === '#settings') openSettings()

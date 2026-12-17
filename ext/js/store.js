@@ -1,38 +1,38 @@
 // Settings: defaults and first-paint copy live in boot.js; chrome.storage.sync is the source of truth.
-const F = window.FLIT
-export let S = F.s
-const subs = new Set()
-export const onChange = fn => subs.add(fn)           // called when settings arrive from elsewhere (sync, import, another tab)
-export const get = k => k.split('.').reduce((o, p) => o?.[p], S)
-export const patchOf = (k, v) => { const [a, b] = k.split('.'); return b ? { [a]: { [b]: v } } : { [a]: v } }
+const FLIT = window.FLIT
+export let settings = FLIT.settings
+const listeners = new Set()
+export const onSettingsChange = listener => listeners.add(listener)           // called when settings arrive from elsewhere (sync, import, another tab)
+export const getSetting = path => path.split('.').reduce((object, key) => object?.[key], settings)
+export const patchFor = (path, value) => { const [key, subKey] = path.split('.'); return subKey ? { [key]: { [subKey]: value } } : { [key]: value } }
 
-const keep = () => { F.s = S; localStorage.setItem('flit:s', JSON.stringify(S)); F.apply(S) }
+const keepLocally = () => { FLIT.settings = settings; localStorage.setItem('flit:s', JSON.stringify(settings)); FLIT.apply(settings) }
 let syncTimer = 0
-const flush = () => { if (!syncTimer) return; clearTimeout(syncTimer); syncTimer = 0; chrome.storage.sync.set({ settings: S }).catch(() => {}) }
+const flushSync = () => { if (!syncTimer) return; clearTimeout(syncTimer); syncTimer = 0; chrome.storage.sync.set({ settings }).catch(() => {}) }
 export function save(patch) {
-  S = F.merge(S, patch); keep()
+  settings = FLIT.merge(settings, patch); keepLocally()
   clearTimeout(syncTimer)                              // sliders fire often; sync allows 120 writes/min
-  syncTimer = setTimeout(flush, 400)
+  syncTimer = setTimeout(flushSync, 400)
 }
-addEventListener('pagehide', flush)                    // closing the tab or opening a link keeps the last change
-document.addEventListener('visibilitychange', () => document.hidden && flush())
-export function replace(next) {
-  S = F.merge(F.D, next); keep()
-  subs.forEach(fn => fn())
+addEventListener('pagehide', flushSync)                    // closing the tab or opening a link keeps the last change
+document.addEventListener('visibilitychange', () => document.hidden && flushSync())
+export function replaceSettings(next) {
+  settings = FLIT.merge(FLIT.defaults, next); keepLocally()
+  listeners.forEach(listener => listener())
 }
-const same = s => JSON.stringify(F.merge(F.D, s)) === JSON.stringify(S)
+const sameAsCurrent = candidate => JSON.stringify(FLIT.merge(FLIT.defaults, candidate)) === JSON.stringify(settings)
 
-export async function init() {
-  const { settings, wallpaperEnabled } = await chrome.storage.sync.get(['settings', 'wallpaperEnabled'])
-  if (settings) { if (!same(settings)) replace(settings) }
+export async function initSettings() {
+  const { settings: synced, wallpaperEnabled } = await chrome.storage.sync.get(['settings', 'wallpaperEnabled'])
+  if (synced) { if (!sameAsCurrent(synced)) replaceSettings(synced) }
   else {                                                 // first run, or upgrade from v1.x
-    if (wallpaperEnabled === false) { save({ bg: { mode: 'color' } }); subs.forEach(fn => fn()) }
-    chrome.storage.sync.set({ settings: S })
+    if (wallpaperEnabled === false) { save({ bg: { mode: 'color' } }); listeners.forEach(listener => listener()) }
+    chrome.storage.sync.set({ settings })
   }
-  ;['background-image', 'background-last-update', 'using-direct-url'].forEach(k => localStorage.removeItem(k))
+  ;['background-image', 'background-last-update', 'using-direct-url'].forEach(key => localStorage.removeItem(key))
 }
-chrome.storage.onChanged.addListener((c, area) => {
-  const v = area === 'sync' && c.settings?.newValue
-  if (v && !same(v)) replace(v)
+chrome.storage.onChanged.addListener((changes, area) => {
+  const synced = area === 'sync' && changes.settings?.newValue
+  if (synced && !sameAsCurrent(synced)) replaceSettings(synced)
 })
-matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => F.apply(S))
+matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => FLIT.apply(settings))

@@ -18,11 +18,11 @@ test('edge cases', { skip: !chromium && 'playwright not installed', timeout: 600
   })
   const errors = []
   const open = async init => {
-    const p = await ctx.newPage()
-    p.on('pageerror', e => errors.push(e.message))
-    if (init) await p.addInitScript(init)
-    await p.goto('chrome://newtab/')
-    return p
+    const newPage = await ctx.newPage()
+    newPage.on('pageerror', error => errors.push(error.message))
+    if (init) await newPage.addInitScript(init)
+    await newPage.goto('chrome://newtab/')
+    return newPage
   }
   try {
     let page = await open(() => { chrome.permissions.request = async () => false })   // headless can't answer the most-visited prompt
@@ -36,8 +36,8 @@ test('edge cases', { skip: !chromium && 'playwright not installed', timeout: 600
     assert.match(await page.evaluate(() => document.getElementById('bg-img').currentSrc), /\/wallpapers\/2560\/abstract-aurora\.webp$/)
     assert.match(await page.getAttribute('#bg-fill', 'src'), /^wallpapers\/thumbs\//)
     await page.evaluate(async id => {
-      for (const n of await chrome.bookmarks.getChildren(id)) await chrome.bookmarks.remove(n.id)
-      for (const n of ['one', 'two', 'three']) await chrome.bookmarks.create({ parentId: id, title: n, url: `https://${n}.example/` })
+      for (const bookmark of await chrome.bookmarks.getChildren(id)) await chrome.bookmarks.remove(bookmark.id)
+      for (const name of ['one', 'two', 'three']) await chrome.bookmarks.create({ parentId: id, title: name, url: `https://${name}.example/` })
     }, id)
     await page.waitForFunction(() => document.querySelectorAll('.tile[data-id]').length === 3)
 
@@ -48,8 +48,8 @@ test('edge cases', { skip: !chromium && 'playwright not installed', timeout: 600
     })
     assert.deepStrictEqual(fixed, ['', '', 'https://localhost:3000/', 'http://localhost:3000/', 'https://example.com/', 'about:blank'])
     await page.evaluate(() => {
-      const dt = new DataTransfer(); dt.setData('text/plain', 'javascript:alert(1)')
-      document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt }))
+      const clipboard = new DataTransfer(); clipboard.setData('text/plain', 'javascript:alert(1)')
+      document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard }))
     })
     const backup = path.join(profile, 'backup.json')
     fs.writeFileSync(backup, JSON.stringify({ flit: 2, links: [{ title: 'x', url: 'javascript:alert(1)' }] }))
@@ -58,19 +58,19 @@ test('edge cases', { skip: !chromium && 'playwright not installed', timeout: 600
     await page.setInputFiles('#import', backup)
     await page.waitForSelector('#toast:not([hidden])')
     await page.keyboard.press('Escape')
-    assert.strictEqual(await page.evaluate(id => chrome.bookmarks.getChildren(id).then(k => k.length), id), 3)
+    assert.strictEqual(await page.evaluate(id => chrome.bookmarks.getChildren(id).then(children => children.length), id), 3)
 
     // Sliders only change CSS: your own image is not reloaded
     await page.evaluate(async () => {
-      const c = new OffscreenCanvas(64, 40); c.getContext('2d').fillRect(0, 0, 64, 40)
-      await (await import('./js/bg.js')).setCustom(await c.convertToBlob())
+      const canvas = new OffscreenCanvas(64, 40); canvas.getContext('2d').fillRect(0, 0, 64, 40)
+      await (await import('./js/bg.js')).setCustomImage(await canvas.convertToBlob())
     })
     await page.waitForFunction(() => document.getElementById('bg-img').classList.contains('on'))
     const src = await page.getAttribute('#bg-img', 'src')
     assert.ok(src.startsWith('blob:') && !(await page.getAttribute('#bg-img', 'srcset')))
     await page.click('#gear')
     await page.click('#cats [data-cat=bg]')
-    for (const v of ['0.3', '0.5']) await page.fill('input[data-key="bg.dim"]', v)
+    for (const dim of ['0.3', '0.5']) await page.fill('input[data-key="bg.dim"]', dim)
     await page.waitForTimeout(200)
     assert.strictEqual(await page.getAttribute('#bg-img', 'src'), src)
     assert.strictEqual(await page.evaluate(() => document.documentElement.style.getPropertyValue('--dim')), '0.5')
@@ -85,8 +85,8 @@ test('edge cases', { skip: !chromium && 'playwright not installed', timeout: 600
 
     // Settings changed on another device: the cached tiles stay
     await page.evaluate(() => {
-      const s = JSON.parse(localStorage.getItem('flit:s')); s.theme = 'light'
-      localStorage.setItem('flit:s', JSON.stringify(s))
+      const cachedSettings = JSON.parse(localStorage.getItem('flit:s')); cachedSettings.theme = 'light'
+      localStorage.setItem('flit:s', JSON.stringify(cachedSettings))
     })
     await page.reload()
     await page.waitForTimeout(500)
@@ -123,9 +123,9 @@ test('edge cases', { skip: !chromium && 'playwright not installed', timeout: 600
     // Opening a tab writes nothing to storage
     const quiet = await open(() => {
       window.writes = []
-      for (const a of ['local', 'sync']) {
-        const set = chrome.storage[a].set.bind(chrome.storage[a])
-        chrome.storage[a].set = v => (window.writes.push(a), set(v))
+      for (const area of ['local', 'sync']) {
+        const originalSet = chrome.storage[area].set.bind(chrome.storage[area])
+        chrome.storage[area].set = items => (window.writes.push(area), originalSet(items))
       }
     })
     await quiet.waitForTimeout(800)

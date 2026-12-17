@@ -1,13 +1,13 @@
 // Small DOM helpers shared by every module.
 import { t } from './i18n.js'
-export const $ = q => document.querySelector(q)
-export const at = e => (e.target instanceof Element ? e.target : document.body)   // document-level events have no .closest
-export const h = (tag, props = {}, ...kids) => {
-  const el = Object.assign(document.createElement(tag), props)
-  el.append(...kids.filter(k => k || k === 0))         // falsy children are skipped
-  return el
+export const $ = selector => document.querySelector(selector)
+export const eventTarget = event => (event.target instanceof Element ? event.target : document.body)   // document-level events have no .closest
+export const h = (tag, props = {}, ...children) => {
+  const element = Object.assign(document.createElement(tag), props)
+  element.append(...children.filter(child => child || child === 0))         // falsy children are skipped
+  return element
 }
-export const icon = d => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.innerHTML = d; return s }
+export const icon = pathData => { const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 24 24'); svg.innerHTML = pathData; return svg }
 export const ICONS = {
   person: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   open: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
@@ -18,59 +18,59 @@ export const ICONS = {
 }
 
 // User actions: a failure says so instead of a silent console error.
-export const run = fn => Promise.resolve().then(fn).catch(() => toast(t('failed')))
+export const runAction = action => Promise.resolve().then(action).catch(() => toast(t('failed')))
 
 // Settings live in a lazily loaded module: nothing of it is parsed until the first open.
-export const settings = (cat, toggle) => import('./panel.js').then(m => (toggle ? m.toggle(cat) : m.open(cat)))
+export const openSettings = (category, toggle) => import('./panel.js').then(panel => (toggle ? panel.toggle(category) : panel.open(category)))
 
 // Questions that need an answer (open many tabs, reset, replace the background) get a small alert; everything else is a toast.
-export function ask(text, ok, danger) {
-  const d = $('#ask'), b = d.querySelector('[value=ok]')
-  if (d.open) return Promise.resolve(false)              // one question at a time
-  d.querySelector('p').textContent = text
-  b.textContent = ok; b.classList.toggle('danger', !!danger)
-  d.returnValue = ''
-  d.showModal(); b.focus()
-  return new Promise(r => d.addEventListener('close', () => r(d.returnValue === 'ok'), { once: true }))
+export function ask(text, confirmLabel, danger) {
+  const dialog = $('#ask'), confirmButton = dialog.querySelector('[value=ok]')
+  if (dialog.open) return Promise.resolve(false)              // one question at a time
+  dialog.querySelector('p').textContent = text
+  confirmButton.textContent = confirmLabel; confirmButton.classList.toggle('danger', !!danger)
+  dialog.returnValue = ''
+  dialog.showModal(); confirmButton.focus()
+  return new Promise(resolve => dialog.addEventListener('close', () => resolve(dialog.returnValue === 'ok'), { once: true }))
 }
 
 const toastEl = $('#toast')
-let toastTimer, toastMs = 0
-const arm = () => { clearTimeout(toastTimer); toastTimer = setTimeout(() => (toastEl.hidden = true), toastMs) }
-export function toast(msg, action, fn, ms = 4500) {
-  const b = toastEl.querySelector('button')
-  toastEl.querySelector('span').textContent = msg
-  b.hidden = !action; b.textContent = action || ''
-  b.onclick = () => { toastEl.hidden = true; run(fn) }
+let toastTimer, toastDuration = 0
+const startToastTimer = () => { clearTimeout(toastTimer); toastTimer = setTimeout(() => (toastEl.hidden = true), toastDuration) }
+export function toast(message, actionLabel, action, duration = 4500) {
+  const actionButton = toastEl.querySelector('button')
+  toastEl.querySelector('span').textContent = message
+  actionButton.hidden = !actionLabel; actionButton.textContent = actionLabel || ''
+  actionButton.onclick = () => { toastEl.hidden = true; runAction(action) }
   toastEl.hidden = false
-  toastMs = ms; arm()
+  toastDuration = duration; startToastTimer()
 }
-;['pointerenter', 'focusin'].forEach(ev => toastEl.addEventListener(ev, () => clearTimeout(toastTimer)))   // reading it or reaching "Undo" holds it
-;['pointerleave', 'focusout'].forEach(ev => toastEl.addEventListener(ev, arm))
+;['pointerenter', 'focusin'].forEach(eventName => toastEl.addEventListener(eventName, () => clearTimeout(toastTimer)))   // reading it or reaching "Undo" holds it
+;['pointerleave', 'focusout'].forEach(eventName => toastEl.addEventListener(eventName, startToastTimer))
 
 const menuEl = $('#menu')
-let opener = null
-const hideMenu = back => { if (menuEl.hidden) return; menuEl.hidden = true; if (back) opener?.focus?.() }
-export function menu(x, y, items) {           // items: [label, fn, className?] or null for a divider
-  const m = menuEl
-  opener = document.activeElement
-  m.replaceChildren(...items.map(it => {
-    if (!it) return h('hr')
-    const b = h('button', { textContent: it[0], className: it[2] || '', onclick: () => { hideMenu(true); run(it[1]) } })
-    b.setAttribute('role', 'menuitem')
-    return b
+let menuOpener = null
+const hideMenu = returnFocus => { if (menuEl.hidden) return; menuEl.hidden = true; if (returnFocus) menuOpener?.focus?.() }
+export function menu(x, y, items) {           // items: [label, action, className?] or null for a divider
+  menuOpener = document.activeElement
+  menuEl.replaceChildren(...items.map(item => {
+    if (!item) return h('hr')
+    const [label, action, className] = item
+    const button = h('button', { textContent: label, className: className || '', onclick: () => { hideMenu(true); runAction(action) } })
+    button.setAttribute('role', 'menuitem')
+    return button
   }))
-  m.hidden = false
-  const r = m.getBoundingClientRect()         // measured after it is visible
-  m.style.left = Math.min(x, innerWidth - r.width - 8) + 'px'
-  m.style.top = Math.min(y, innerHeight - r.height - 8) + 'px'
-  m.querySelector('button').focus()
+  menuEl.hidden = false
+  const rect = menuEl.getBoundingClientRect()         // measured after it is visible
+  menuEl.style.left = Math.min(x, innerWidth - rect.width - 8) + 'px'
+  menuEl.style.top = Math.min(y, innerHeight - rect.height - 8) + 'px'
+  menuEl.querySelector('button').focus()
 }
-menuEl.addEventListener('keydown', e => {      // arrows move; Tab and Esc close and go back to the tile
-  const b = [...menuEl.querySelectorAll('button')], i = b.indexOf(document.activeElement)
-  const n = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: -1 }[e.key]
-  if (n !== undefined) { e.preventDefault(); b.at(n % b.length).focus() }
-  else if (e.key === 'Tab') { e.preventDefault(); hideMenu(true) }
+menuEl.addEventListener('keydown', event => {      // arrows move; Tab and Esc close and go back to the tile
+  const buttons = [...menuEl.querySelectorAll('button')], focusedIndex = buttons.indexOf(document.activeElement)
+  const nextIndex = { ArrowDown: focusedIndex + 1, ArrowUp: focusedIndex - 1, Home: 0, End: -1 }[event.key]
+  if (nextIndex !== undefined) { event.preventDefault(); buttons.at(nextIndex % buttons.length).focus() }
+  else if (event.key === 'Tab') { event.preventDefault(); hideMenu(true) }
 })
-document.addEventListener('click', e => { if (!at(e).closest('#menu')) hideMenu() })
-addEventListener('keydown', e => { if (e.key === 'Escape') hideMenu(true) })
+document.addEventListener('click', event => { if (!eventTarget(event).closest('#menu')) hideMenu() })
+addEventListener('keydown', event => { if (event.key === 'Escape') hideMenu(true) })

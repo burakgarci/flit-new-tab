@@ -1,33 +1,33 @@
 // Strings come from _locales/*/messages.json. To add a language: add the folder and one entry in LANGS.
-import { S } from './store.js'
+import { settings } from './store.js'
 export const LANGS = { en: 'English', tr: 'Türkçe' }
-export const lang = () => {
-  if (LANGS[S.lang]) return S.lang
-  const ui = chrome.i18n.getUILanguage().split('-')[0]
-  return LANGS[ui] ? ui : 'en'
+export const currentLang = () => {
+  if (LANGS[settings.lang]) return settings.lang
+  const uiLang = chrome.i18n.getUILanguage().split('-')[0]
+  return LANGS[uiLang] ? uiLang : 'en'
 }
-let dict = {}, base = {}                                // base = English, used for any missing key
-const load = l => fetch(`_locales/${l}/messages.json`).then(r => r.json()).catch(() => ({}))
-export const t = (k, ...a) => {
-  let m = dict[k]?.message ?? base[k]?.message ?? k
-  a.forEach((v, i) => (m = m.replace('$' + (i + 1), () => v)))   // a function, so "$&" in a folder name stays as typed
-  return m
+let messages = {}, englishMessages = {}                                // English, used for any missing key
+const loadMessages = langCode => fetch(`_locales/${langCode}/messages.json`).then(response => response.json()).catch(() => ({}))
+export const t = (key, ...args) => {
+  let message = messages[key]?.message ?? englishMessages[key]?.message ?? key
+  args.forEach((arg, index) => (message = message.replace('$' + (index + 1), () => arg)))   // a function, so "$&" in a folder name stays as typed
+  return message
 }
 export function translate(root = document) {
-  root.querySelectorAll('[data-i18n]').forEach(e => (e.textContent = t(e.dataset.i18n)))
-  root.querySelectorAll('[data-i18n-title]').forEach(e => e.setAttribute('aria-label', (e.title = t(e.dataset.i18nTitle))))
-  root.querySelectorAll('[data-i18n-ph]').forEach(e => (e.placeholder = t(e.dataset.i18nPh)))
-  root.querySelectorAll('[data-i18n-label]').forEach(e => e.setAttribute('aria-label', t(e.dataset.i18nLabel)))
+  root.querySelectorAll('[data-i18n]').forEach(element => (element.textContent = t(element.dataset.i18n)))
+  root.querySelectorAll('[data-i18n-title]').forEach(element => element.setAttribute('aria-label', (element.title = t(element.dataset.i18nTitle))))
+  root.querySelectorAll('[data-i18n-ph]').forEach(element => (element.placeholder = t(element.dataset.i18nPh)))
+  root.querySelectorAll('[data-i18n-label]').forEach(element => element.setAttribute('aria-label', t(element.dataset.i18nLabel)))
 }
-let want
+let wantedLang
 export async function loadLang() {                      // the latest call wins; the same language again is a no-op
-  const l = lang()
-  if (l === want) return
-  want = l
-  const [d, b] = await Promise.all([load(l), l === 'en' ? null : load('en')])
-  if (want !== l) return
-  dict = d; base = b || d
-  document.documentElement.lang = l
+  const langCode = currentLang()
+  if (langCode === wantedLang) return
+  wantedLang = langCode
+  const [loaded, english] = await Promise.all([loadMessages(langCode), langCode === 'en' ? null : loadMessages('en')])
+  if (wantedLang !== langCode) return
+  messages = loaded; englishMessages = english || loaded
+  document.documentElement.lang = langCode
   translate()
   document.dispatchEvent(new Event('flit:lang'))
 }

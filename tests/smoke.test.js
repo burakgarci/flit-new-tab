@@ -19,8 +19,8 @@ test('new tab works end to end', { skip: !chromium && 'playwright not installed'
   const errors = []
   try {
     const page = await ctx.newPage()
-    page.on('pageerror', e => errors.push(e.message))
-    page.on('console', m => m.type() === 'error' && errors.push(m.text()))
+    page.on('pageerror', error => errors.push(error.message))
+    page.on('console', message => message.type() === 'error' && errors.push(message.text()))
     await page.addInitScript(() => { chrome.permissions.request = async () => false })   // headless can't answer the most-visited prompt: say no
     await page.goto('chrome://newtab/')
 
@@ -32,8 +32,8 @@ test('new tab works end to end', { skip: !chromium && 'playwright not installed'
     assert.ok(folderId)
 
     // Broken settings fall back to defaults instead of breaking the page
-    const fixed = await page.evaluate(() => FLIT.merge(FLIT.D, { theme: 'x', cols: '9', bg: { dim: 'a', color: 'red;}', image: '../x' }, lang: '<b>' }))
-    assert.deepStrictEqual(fixed, await page.evaluate(() => FLIT.D))
+    const fixed = await page.evaluate(() => FLIT.merge(FLIT.defaults, { theme: 'x', cols: '9', bg: { dim: 'a', color: 'red;}', image: '../x' }, lang: '<b>' }))
+    assert.deepStrictEqual(fixed, await page.evaluate(() => FLIT.defaults))
 
     // Unsafe addresses never become tiles
     await page.evaluate(async id => {
@@ -45,11 +45,11 @@ test('new tab works end to end', { skip: !chromium && 'playwright not installed'
 
     // Bookmarks added anywhere show up as tiles
     await page.evaluate(async id => {
-      for (const n of await chrome.bookmarks.getChildren(id)) await chrome.bookmarks.remove(n.id)
+      for (const bookmark of await chrome.bookmarks.getChildren(id)) await chrome.bookmarks.remove(bookmark.id)
     }, folderId)
     await page.waitForSelector('#add-tile.ghost')                  // empty folder: one faint "+"
     await page.evaluate(async id => {
-      for (const n of ['one', 'two', 'three']) await chrome.bookmarks.create({ parentId: id, title: n, url: `https://${n}.example` })
+      for (const name of ['one', 'two', 'three']) await chrome.bookmarks.create({ parentId: id, title: name, url: `https://${name}.example` })
     }, folderId)
     await page.waitForFunction(() => document.querySelectorAll('.tile[data-id]').length === 3)
 
@@ -69,8 +69,8 @@ test('new tab works end to end', { skip: !chromium && 'playwright not installed'
     // Backup holds what was ticked: settings and links by default
     await page.click('#gear')
     await page.click('#cats [data-cat=data]')
-    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#export')])
-    const backup = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'))
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('#export')])
+    const backup = JSON.parse(fs.readFileSync(await download.path(), 'utf8'))
     assert.strictEqual(backup.settings.caps, 'upper')
     assert.strictEqual(backup.links.length, 3)
     assert.ok(!('image' in backup))
@@ -84,7 +84,7 @@ test('new tab works end to end', { skip: !chromium && 'playwright not installed'
     await page.click('#ask [value=ok]')
     await page.waitForSelector('#welcome:not([hidden]) #start')
     assert.strictEqual(await page.getAttribute('html', 'data-caps'), 'none')
-    assert.strictEqual(await page.evaluate(id => chrome.bookmarks.getChildren(id).then(k => k.length), folderId), 3)
+    assert.strictEqual(await page.evaluate(id => chrome.bookmarks.getChildren(id).then(children => children.length), folderId), 3)
     await page.click('#start')
     await page.waitForSelector('#welcome', { state: 'hidden' })
     assert.strictEqual(await page.locator('.tile[data-id]').count(), 3)

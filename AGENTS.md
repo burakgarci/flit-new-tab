@@ -16,18 +16,18 @@ Simple purpose, simple architecture, simple design, simple code. Every change sh
 
 | File | When | Job |
 |---|---|---|
-| `boot.js` | `<head>`, sync | Defaults (`D`), presets (`G` gradients, `C` colors), reads `localStorage['flit:s']`, sets `data-*` on `<html>` |
+| `boot.js` | `<head>`, sync | Defaults (`defaults`), presets (`gradients`, `colors`), reads `localStorage['flit:s']`, sets `data-*` on `<html>` |
 | `paint.js` | end of `<body>`, sync | Draws cached links (`flit:links`) and the background |
 | `js/main.js` | module | Loads strings and settings, finds the folder, wires everything |
 | `js/panel.js`, `js/welcome.js` | `import()` on demand | Settings window; first run / after reset |
 
-`window.FLIT` is the only global: `{ D, G, C, s, merge, apply, tile, render, bg }`.
+`window.FLIT` is the only global: `{ defaults, gradients, colors, settings, merge, apply, SAFE_PROTOCOL, isSafeUrl, tile, render, paintBackground, cachedLinks, addLabel }`.
 
 ## Modules (`ext/js`)
 
-- `store.js` — settings. `S` (live binding), `save(patch)` (local now, `storage.sync` debounced 400 ms — quota is 120 writes/min), `replace()`, `onChange()`.
+- `store.js` — settings. `settings` (live binding), `save(patch)` (local now, `storage.sync` debounced 400 ms — quota is 120 writes/min), `replaceSettings()`, `onSettingsChange()`.
 - `i18n.js` — `t(key, ...args)`, `loadLang()`. Strings are fetched from `_locales` so the language can change without reloading; English fills any gap. Markup uses `data-i18n`, `data-i18n-title`, `data-i18n-ph`.
-- `ui.js` — `$`, `h()`, icons, `toast()`, `menu()`, `settings()`.
+- `ui.js` — `$`, `h()`, icons, `toast()`, `menu()`, `openSettings()`.
 - `links.js` — folder lookup (stored id → synced name → “Flit” → legacy “btab”), live updates from bookmark events, add/edit/delete with undo, drag & drop, paste, Alt+1–9.
 - `bg.js` — backgrounds; your own image and Bing's live in IndexedDB (`flit`/`kv`); photo credit card.
 - `logo.js` — the FLIT → slogan animation.
@@ -37,7 +37,7 @@ Simple purpose, simple architecture, simple design, simple code. Every change sh
 ## Recipes
 
 **Add a setting**
-1. Default in `D` (`boot.js`). If it changes looks, map it to a `data-*` attribute in `apply()` and style it in CSS — no JS needed at paint time.
+1. Default in `defaults` (`boot.js`). If it changes looks, map it to a `data-*` attribute in `apply()` and style it in CSS — no JS needed at paint time.
 2. A row in the right section of `newtab.html`: `.seg[data-key]` with `button[data-v]`, or `input[data-key]` (checkbox/range). It binds itself.
 3. Strings in every `_locales/*/messages.json`.
 

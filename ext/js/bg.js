@@ -1,122 +1,122 @@
 // Background: bundled wallpapers, gradients, colors; your own image and Bing are kept in IndexedDB.
-import { S, save } from './store.js'
-import { $, at, h, icon, ICONS, toast, ask } from './ui.js'
-import { t, lang } from './i18n.js'
+import { settings, save } from './store.js'
+import { $, eventTarget, h, icon, ICONS, toast, ask } from './ui.js'
+import { t, currentLang } from './i18n.js'
 
-const F = window.FLIT
+const FLIT = window.FLIT
 export const BING = { origins: ['https://www.bing.com/*'] }
-export const WP = fetch('wallpapers/wallpapers.json').then(r => r.json()).catch(() => [])
-export let objUrl = null
+export const wallpapers = fetch('wallpapers/wallpapers.json').then(response => response.json()).catch(() => [])
+export let storedImageUrl = null
 
-let dbP = null                                           // one connection per page, let go when a reset deletes the database
-const db = () => dbP ||= new Promise((res, rej) => {
-  const o = indexedDB.open('flit', 1)
-  o.onupgradeneeded = () => o.result.createObjectStore('kv')
-  o.onsuccess = () => { const d = o.result; d.onversionchange = () => { d.close(); dbP = null }; res(d) }
-  o.onerror = () => { dbP = null; rej(o.error) }
+let dbPromise = null                                           // one connection per page, let go when a reset deletes the database
+const openDb = () => dbPromise ||= new Promise((resolve, reject) => {
+  const request = indexedDB.open('flit', 1)
+  request.onupgradeneeded = () => request.result.createObjectStore('kv')
+  request.onsuccess = () => { const db = request.result; db.onversionchange = () => { db.close(); dbPromise = null }; resolve(db) }
+  request.onerror = () => { dbPromise = null; reject(request.error) }
 })
-const idb = async (mode, fn) => {
-  const tx = (await db()).transaction('kv', mode), r = fn(tx.objectStore('kv'))
-  return new Promise((res, rej) => { tx.oncomplete = () => res(r.result); tx.onerror = () => rej(tx.error) })
+const withStore = async (mode, operation) => {
+  const transaction = (await openDb()).transaction('kv', mode), request = operation(transaction.objectStore('kv'))
+  return new Promise((resolve, reject) => { transaction.oncomplete = () => resolve(request.result); transaction.onerror = () => reject(transaction.error) })
 }
-export const getRec = k => idb('readonly', s => s.get(k)).catch(() => null)
-export const putRec = (k, v) => idb('readwrite', s => s.put(v, k))
-const stored = () => S.bg.mode === 'image' && /^(custom|bing)$/.test(S.bg.image)
-const changed = () => document.dispatchEvent(new Event('flit:bg'))
-const imgs = () => document.dispatchEvent(new Event('flit:imgs'))   // your image or Bing's was replaced
+export const getRecord = key => withStore('readonly', store => store.get(key)).catch(() => null)
+export const putRecord = (key, value) => withStore('readwrite', store => store.put(value, key))
+const usesStoredImage = () => settings.bg.mode === 'image' && /^(custom|bing)$/.test(settings.bg.image)
+const notifyBackgroundChanged = () => document.dispatchEvent(new Event('flit:bg'))
+const notifyImagesChanged = () => document.dispatchEvent(new Event('flit:imgs'))   // your image or Bing's was replaced
 
-let objKey = null
-export async function showStored(fresh) {                 // fresh: the stored image itself changed
-  if (!stored()) return
-  if (!fresh && objUrl && objKey === S.bg.image) return F.bg(S, objUrl)
-  const rec = await getRec(S.bg.image)
-  if (!rec) return
-  if (objUrl) URL.revokeObjectURL(objUrl)
-  objUrl = URL.createObjectURL(rec.blob); objKey = S.bg.image
-  F.bg(S, objUrl)
-  changed()
+let storedImageKey = null
+export async function showStoredImage(imageChanged) {                 // imageChanged: the stored image itself changed
+  if (!usesStoredImage()) return
+  if (!imageChanged && storedImageUrl && storedImageKey === settings.bg.image) return FLIT.paintBackground(settings, storedImageUrl)
+  const record = await getRecord(settings.bg.image)
+  if (!record) return
+  if (storedImageUrl) URL.revokeObjectURL(storedImageUrl)
+  storedImageUrl = URL.createObjectURL(record.blob); storedImageKey = settings.bg.image
+  FLIT.paintBackground(settings, storedImageUrl)
+  notifyBackgroundChanged()
 }
-export async function show(fresh) {
-  if (!stored() && objUrl) { URL.revokeObjectURL(objUrl); objUrl = objKey = null }
-  F.bg(S); await showStored(fresh); showCredit(); changed()
+export async function showBackground(imageChanged) {
+  if (!usesStoredImage() && storedImageUrl) { URL.revokeObjectURL(storedImageUrl); storedImageUrl = storedImageKey = null }
+  FLIT.paintBackground(settings); await showStoredImage(imageChanged); showCredit(); notifyBackgroundChanged()
 }
-export const pick = (bg, fresh) => { save({ bg }); show(fresh) }
+export const pickBackground = (bg, imageChanged) => { save({ bg }); showBackground(imageChanged) }
 
-export const askBg = async file => { if (await ask(t('setAsBg'), t('use'))) setCustom(file) }
-export async function setCustom(file, use = true) {
+export const askUseAsBackground = async file => { if (await ask(t('setAsBg'), t('use'))) setCustomImage(file) }
+export async function setCustomImage(file, useNow = true) {
   let blob = file
   try {
-    const bm = await createImageBitmap(file), k = Math.min(1, 3840 / Math.max(bm.width, bm.height))
-    if (k < 1 || file.size > 4e6) {                       // keep IndexedDB small: at most 4K on the long side, webp
-      const c = new OffscreenCanvas(Math.round(bm.width * k), Math.round(bm.height * k))
-      c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height)
-      blob = await c.convertToBlob({ type: 'image/webp', quality: 0.88 })
+    const bitmap = await createImageBitmap(file), scale = Math.min(1, 3840 / Math.max(bitmap.width, bitmap.height))
+    if (scale < 1 || file.size > 4e6) {                       // keep IndexedDB small: at most 4K on the long side, webp
+      const canvas = new OffscreenCanvas(Math.round(bitmap.width * scale), Math.round(bitmap.height * scale))
+      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+      blob = await canvas.convertToBlob({ type: 'image/webp', quality: 0.88 })
     }
-    bm.close()
+    bitmap.close()
   } catch { return toast(t('badFile')) }
-  try { await putRec('custom', { blob }) } catch { return toast(t('failed')) }
-  imgs()
-  if (use) save({ bg: { mode: 'image', image: 'custom' } })
-  show(true)
+  try { await putRecord('custom', { blob }) } catch { return toast(t('failed')) }
+  notifyImagesChanged()
+  if (useNow) save({ bg: { mode: 'image', image: 'custom' } })
+  showBackground(true)
 }
-const ANON = () => ({ credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15000) })   // nothing about the user goes with it
-const FAIL = 'flit:bingFail'
-export async function bing(user) {                        // once a day; the new image shows on the next tab
+const anonymousRequest = () => ({ credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15000) })   // nothing about the user goes with it
+const BING_FAILED_AT = 'flit:bingFail'
+export async function fetchBingImage(userAsked) {                        // once a day; the new image shows on the next tab
   if (!(await chrome.permissions.contains(BING))) return false
-  const rec = await getRec('bing'), day = new Date().toDateString()
-  if (rec?.day === day) return true
-  if (!user && Date.now() - (+localStorage.getItem(FAIL) || 0) < 36e5) return false   // offline: retry in an hour, not on every tab
+  const record = await getRecord('bing'), today = new Date().toDateString()
+  if (record?.day === today) return true
+  if (!userAsked && Date.now() - (+localStorage.getItem(BING_FAILED_AT) || 0) < 36e5) return false   // offline: retry in an hour, not on every tab
   try {
-    const mkt = lang() === 'tr' ? 'tr-TR' : 'en-US'
-    const im = (await (await fetch(`https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=1&mkt=${mkt}`, ANON())).json()).images[0]
-    const size = screen.width * devicePixelRatio > 1920 ? '_UHD.jpg' : '_1920x1080.jpg'
-    const src = new URL(im.urlbase + size, 'https://www.bing.com')
-    if (src.origin !== 'https://www.bing.com') throw 0
-    const blob = await (await fetch(src, ANON())).blob()
+    const market = currentLang() === 'tr' ? 'tr-TR' : 'en-US'
+    const image = (await (await fetch(`https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=1&mkt=${market}`, anonymousRequest())).json()).images[0]
+    const sizeSuffix = screen.width * devicePixelRatio > 1920 ? '_UHD.jpg' : '_1920x1080.jpg'
+    const imageUrl = new URL(image.urlbase + sizeSuffix, 'https://www.bing.com')
+    if (imageUrl.origin !== 'https://www.bing.com') throw 0
+    const blob = await (await fetch(imageUrl, anonymousRequest())).blob()
     if (!blob.type.startsWith('image/')) throw 0
-    const page = /^https:\/\//.test(im.copyrightlink) ? im.copyrightlink : ''
-    await putRec('bing', { blob, day, credit: { name: String(im.title || im.copyright || 'Bing'), loc: String(im.copyright || ''), page } })
-    localStorage.removeItem(FAIL); imgs()
+    const page = /^https:\/\//.test(image.copyrightlink) ? image.copyrightlink : ''
+    await putRecord('bing', { blob, day: today, credit: { name: String(image.title || image.copyright || 'Bing'), loc: String(image.copyright || ''), page } })
+    localStorage.removeItem(BING_FAILED_AT); notifyImagesChanged()
     return true
-  } catch { localStorage.setItem(FAIL, Date.now()); return false }
+  } catch { localStorage.setItem(BING_FAILED_AT, Date.now()); return false }
 }
 
 /* Photo credit: a quiet name in the corner; click for the card */
-const pop = $('#credit-pop'), btn = $('#credit')
-async function creditOf() {
-  const b = S.bg
-  if (!S.credit || b.mode !== 'image' || b.image === 'custom') return null
-  if (b.image === 'bing') {
-    const c = (await getRec('bing'))?.credit
-    return c && { ...c, by: 'Bing', thumb: () => objUrl, file: () => objUrl, name_: 'flit-bing.jpg' }
+const creditCard = $('#credit-pop'), creditButton = $('#credit')
+async function currentCredit() {
+  const bg = settings.bg
+  if (!settings.credit || bg.mode !== 'image' || bg.image === 'custom') return null
+  if (bg.image === 'bing') {
+    const credit = (await getRecord('bing'))?.credit
+    return credit && { ...credit, by: 'Bing', thumb: () => storedImageUrl, file: () => storedImageUrl, fileName: 'flit-bing.jpg' }
   }
-  const w = (await WP).find(w => w.id === b.image)
-  return w?.username && { name: w.author, user: w.username, page: w.page, loc: w.location, by: 'Unsplash',
-    thumb: () => w.thumb, file: () => `wallpapers/${w.id}.webp`, name_: `flit-${w.id}.webp` }
+  const wallpaper = (await wallpapers).find(candidate => candidate.id === bg.image)
+  return wallpaper?.username && { name: wallpaper.author, user: wallpaper.username, page: wallpaper.page, loc: wallpaper.location, by: 'Unsplash',
+    thumb: () => wallpaper.thumb, file: () => `wallpapers/${wallpaper.id}.webp`, fileName: `flit-${wallpaper.id}.webp` }
 }
 export async function showCredit() {
-  const c = await creditOf()
-  btn.hidden = !c; pop.hidden = true
-  if (!c) return
-  btn.querySelector('span').textContent = c.name
-  btn.classList.add('fresh'); setTimeout(() => btn.classList.remove('fresh'), 4000)
-  btn.onclick = () => { if (pop.hidden) card(c); pop.hidden = !pop.hidden }
+  const credit = await currentCredit()
+  creditButton.hidden = !credit; creditCard.hidden = true
+  if (!credit) return
+  creditButton.querySelector('span').textContent = credit.name
+  creditButton.classList.add('fresh'); setTimeout(() => creditButton.classList.remove('fresh'), 4000)
+  creditButton.onclick = () => { if (creditCard.hidden) fillCreditCard(credit); creditCard.hidden = !creditCard.hidden }
 }
-function card(c) {
+function fillCreditCard(credit) {
   const utm = '?utm_source=flit&utm_medium=referral'
-  const act = (ico, label, href, file) => {
-    const a = h('a', { href, rel: 'noopener' }, icon(ICONS[ico]), h('span', { textContent: label }))
-    if (file) a.download = file; else a.target = '_blank'
-    return a
+  const actionLink = (iconName, label, href, downloadName) => {
+    const link = h('a', { href, rel: 'noopener' }, icon(ICONS[iconName]), h('span', { textContent: label }))
+    if (downloadName) link.download = downloadName; else link.target = '_blank'
+    return link
   }
-  pop.replaceChildren(
-    h('img', { className: 'shot', src: c.thumb() || '', alt: '' }),
-    h('div', { className: 'meta' }, h('strong', { textContent: c.name }), h('span', { textContent: c.user ? `@${c.user} · ${c.by}` : c.by })),
-    c.loc && h('div', { className: 'loc', title: c.loc }, icon(ICONS.pin), h('span', { textContent: c.loc })),
+  creditCard.replaceChildren(
+    h('img', { className: 'shot', src: credit.thumb() || '', alt: '' }),
+    h('div', { className: 'meta' }, h('strong', { textContent: credit.name }), h('span', { textContent: credit.user ? `@${credit.user} · ${credit.by}` : credit.by })),
+    credit.loc && h('div', { className: 'loc', title: credit.loc }, icon(ICONS.pin), h('span', { textContent: credit.loc })),
     h('div', { className: 'acts' },
-      c.user && act('person', t('profile'), `https://unsplash.com/@${c.user}${utm}`),
-      c.page && act('open', t('photoPage'), c.page + (c.user ? utm : '')),
-      c.file() && act('down', t('download'), c.file(), c.name_))
+      credit.user && actionLink('person', t('profile'), `https://unsplash.com/@${credit.user}${utm}`),
+      credit.page && actionLink('open', t('photoPage'), credit.page + (credit.user ? utm : '')),
+      credit.file() && actionLink('down', t('download'), credit.file(), credit.fileName))
   )
 }
-document.addEventListener('click', e => { if (!at(e).closest('#credit, #credit-pop')) pop.hidden = true })
+document.addEventListener('click', event => { if (!eventTarget(event).closest('#credit, #credit-pop')) creditCard.hidden = true })

@@ -9,8 +9,12 @@ export const currentLang = () => {
   const uiLang = chrome.i18n.getUILanguage().split('-')[0]
   return LANGS[uiLang] ? uiLang : 'en'
 }
-let messages = {}, englishMessages = {}                                // English, used for any missing key
-const loadMessages = langCode => fetch(`_locales/${langCode}/messages.json`).then(response => response.json()).catch(() => ({}))
+let messages = {},
+  englishMessages = {} // English, used for any missing key
+const loadMessages = langCode =>
+  fetch(`_locales/${langCode}/messages.json`)
+    .then(response => response.json())
+    .catch(() => ({}))
 /**
  * Looks up a string; English fills a missing key.
  * @param {string} key
@@ -19,7 +23,7 @@ const loadMessages = langCode => fetch(`_locales/${langCode}/messages.json`).the
  */
 export const t = (key, ...args) => {
   let message = messages[key]?.message ?? englishMessages[key]?.message ?? key
-  args.forEach((arg, index) => (message = message.replace('$' + (index + 1), () => arg)))   // a function, so "$&" in a folder name stays as typed
+  args.forEach((arg, index) => (message = message.replace('$' + (index + 1), () => arg))) // a function, so "$&" in a folder name stays as typed
   return message
 }
 /**
@@ -28,22 +32,28 @@ export const t = (key, ...args) => {
  */
 export function translate(root = document) {
   root.querySelectorAll('[data-i18n]').forEach(element => (element.textContent = t(element.dataset.i18n)))
-  root.querySelectorAll('[data-i18n-title]').forEach(element => element.setAttribute('aria-label', (element.title = t(element.dataset.i18nTitle))))
+  root
+    .querySelectorAll('[data-i18n-title]')
+    .forEach(element => element.setAttribute('aria-label', (element.title = t(element.dataset.i18nTitle))))
   root.querySelectorAll('[data-i18n-ph]').forEach(element => (element.placeholder = t(element.dataset.i18nPh)))
-  root.querySelectorAll('[data-i18n-label]').forEach(element => element.setAttribute('aria-label', t(element.dataset.i18nLabel)))
+  root
+    .querySelectorAll('[data-i18n-label]')
+    .forEach(element => element.setAttribute('aria-label', t(element.dataset.i18nLabel)))
 }
 let wantedLang
 /**
  * Loads the current language's strings, translates the page and fires "flit:lang".
  * @returns {Promise<void>}
  */
-export async function loadLang() {                      // the latest call wins; the same language again is a no-op
+export async function loadLang() {
+  // the latest call wins; the same language again is a no-op
   const langCode = currentLang()
   if (langCode === wantedLang) return
   wantedLang = langCode
   const [loaded, english] = await Promise.all([loadMessages(langCode), langCode === 'en' ? null : loadMessages('en')])
   if (wantedLang !== langCode) return
-  messages = loaded; englishMessages = english ?? loaded
+  messages = loaded
+  englishMessages = english ?? loaded
   document.documentElement.lang = langCode
   translate()
   document.dispatchEvent(new Event('flit:lang'))

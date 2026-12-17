@@ -8,7 +8,12 @@ import * as background from './bg.js'
 const FLIT = window.FLIT
 const showWelcome = folder => import('./welcome.js').then(welcome => welcome.show(folder))
 links.onLost(() => showWelcome(null))
-onSettingsChange(() => { loadLang(); links.render(); background.showBackground() })       // settings changed in another tab, device or by import
+// settings changed in another tab, device or by import
+onSettingsChange(() => {
+  loadLang()
+  links.render()
+  background.showBackground()
+})
 document.addEventListener('flit:lang', () => {
   FLIT.addLabel = t('addLink')
   document.querySelectorAll('#add-tile').forEach(button => (button.title = button.ariaLabel = FLIT.addLabel))
@@ -17,7 +22,9 @@ $('#gear').onclick = () => openSettings(null, true)
 
 await Promise.all([loadLang(), initSettings()])
 const folder = await links.loadFolder()
-if (!folder || !(await chrome.storage.local.get('welcomed')).welcomed) showWelcome(folder); else links.offerLegacyRename(folder)
-background.showStoredImage(); background.showCredit()
+if (!folder || !(await chrome.storage.local.get('welcomed')).welcomed) showWelcome(folder)
+else links.offerLegacyRename(folder)
+background.showStoredImage()
+background.showCredit()
 if (settings.bg.mode === 'image' && settings.bg.image === 'bing') background.fetchBingImage()
 if (location.hash === '#settings') openSettings()

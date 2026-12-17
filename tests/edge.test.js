@@ -7,13 +7,16 @@ const os = require('node:os')
 const path = require('node:path')
 
 let chromium
-try { ({ chromium } = require('playwright')) } catch {}
+try {
+  ;({ chromium } = require('playwright'))
+} catch {}
 const ext = path.join(__dirname, '..', 'ext')
 
 test('edge cases', { skip: !chromium && 'playwright not installed', timeout: 60000 }, async () => {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'flit-'))
   const ctx = await chromium.launchPersistentContext(profile, {
-    channel: 'chromium', headless: true,
+    channel: 'chromium',
+    headless: true,
     args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`]
   })
   const errors = []
@@ -25,7 +28,10 @@ test('edge cases', { skip: !chromium && 'playwright not installed', timeout: 600
     return newPage
   }
   try {
-    let page = await open(() => { chrome.permissions.request = async () => false })   // headless can't answer the most-visited prompt
+    // headless can't answer the most-visited prompt
+    let page = await open(() => {
+      chrome.permissions.request = async () => false
+    })
     await page.click('#start')
     await page.waitForSelector('#welcome', { state: 'hidden' })
     const id = await page.evaluate(async () => (await chrome.storage.local.get('folderId')).folderId)
@@ -33,22 +39,41 @@ test('edge cases', { skip: !chromium && 'playwright not installed', timeout: 600
 
     // Bundled wallpapers: the 2560px copy on an ordinary screen, the thumbnail for the blurred fill
     await page.waitForFunction(() => document.getElementById('bg-img').classList.contains('on'))
-    assert.match(await page.evaluate(() => document.getElementById('bg-img').currentSrc), /\/wallpapers\/2560\/abstract-aurora\.webp$/)
+    assert.match(
+      await page.evaluate(() => document.getElementById('bg-img').currentSrc),
+      /\/wallpapers\/2560\/abstract-aurora\.webp$/
+    )
     assert.match(await page.getAttribute('#bg-fill', 'src'), /^wallpapers\/thumbs\//)
     await page.evaluate(async id => {
       for (const bookmark of await chrome.bookmarks.getChildren(id)) await chrome.bookmarks.remove(bookmark.id)
-      for (const name of ['one', 'two', 'three']) await chrome.bookmarks.create({ parentId: id, title: name, url: `https://${name}.example/` })
+      for (const name of ['one', 'two', 'three'])
+        await chrome.bookmarks.create({ parentId: id, title: name, url: `https://${name}.example/` })
     }, id)
     await page.waitForFunction(() => document.querySelectorAll('.tile[data-id]').length === 3)
 
     // Only addresses a tile can show become bookmarks; "localhost:3000" is a host
     const fixed = await page.evaluate(async () => {
       const { fixUrl } = await import('./js/links.js')
-      return ['javascript:alert(1)', 'mailto:a@b.co', 'localhost:3000', 'http://localhost:3000', 'example.com', 'about:blank'].map(fixUrl)
+      return [
+        'javascript:alert(1)',
+        'mailto:a@b.co',
+        'localhost:3000',
+        'http://localhost:3000',
+        'example.com',
+        'about:blank'
+      ].map(fixUrl)
     })
-    assert.deepStrictEqual(fixed, ['', '', 'https://localhost:3000/', 'http://localhost:3000/', 'https://example.com/', 'about:blank'])
+    assert.deepStrictEqual(fixed, [
+      '',
+      '',
+      'https://localhost:3000/',
+      'http://localhost:3000/',
+      'https://example.com/',
+      'about:blank'
+    ])
     await page.evaluate(() => {
-      const clipboard = new DataTransfer(); clipboard.setData('text/plain', 'javascript:alert(1)')
+      const clipboard = new DataTransfer()
+      clipboard.setData('text/plain', 'javascript:alert(1)')
       document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard }))
     })
     const backup = path.join(profile, 'backup.json')
@@ -58,11 +83,15 @@ test('edge cases', { skip: !chromium && 'playwright not installed', timeout: 600
     await page.setInputFiles('#import', backup)
     await page.waitForSelector('#toast:not([hidden])')
     await page.keyboard.press('Escape')
-    assert.strictEqual(await page.evaluate(id => chrome.bookmarks.getChildren(id).then(children => children.length), id), 3)
+    assert.strictEqual(
+      await page.evaluate(id => chrome.bookmarks.getChildren(id).then(children => children.length), id),
+      3
+    )
 
     // Sliders only change CSS: your own image is not reloaded
     await page.evaluate(async () => {
-      const canvas = new OffscreenCanvas(64, 40); canvas.getContext('2d').fillRect(0, 0, 64, 40)
+      const canvas = new OffscreenCanvas(64, 40)
+      canvas.getContext('2d').fillRect(0, 0, 64, 40)
       await (await import('./js/bg.js')).setCustomImage(await canvas.convertToBlob())
     })
     await page.waitForFunction(() => document.getElementById('bg-img').classList.contains('on'))
@@ -85,7 +114,8 @@ test('edge cases', { skip: !chromium && 'playwright not installed', timeout: 600
 
     // Settings changed on another device: the cached tiles stay
     await page.evaluate(() => {
-      const cachedSettings = JSON.parse(localStorage.getItem('flit:s')); cachedSettings.theme = 'light'
+      const cachedSettings = JSON.parse(localStorage.getItem('flit:s'))
+      cachedSettings.theme = 'light'
       localStorage.setItem('flit:s', JSON.stringify(cachedSettings))
     })
     await page.reload()
@@ -96,13 +126,20 @@ test('edge cases', { skip: !chromium && 'playwright not installed', timeout: 600
     // Keyboard: a visible ring on tiles; the menu takes focus, arrows move, Esc goes back to the tile
     await page.evaluate(() => document.activeElement?.blur())
     await page.keyboard.press('Tab')
-    assert.ok(await page.evaluate(() => document.activeElement.matches('.tile') && getComputedStyle(document.activeElement).outlineStyle !== 'none'))
+    assert.ok(
+      await page.evaluate(
+        () =>
+          document.activeElement.matches('.tile') && getComputedStyle(document.activeElement).outlineStyle !== 'none'
+      )
+    )
     await page.keyboard.press('Shift+F10')
     assert.ok(await page.evaluate(() => document.activeElement.matches('#menu [role=menuitem]:first-child')))
     await page.keyboard.press('ArrowUp')
     assert.ok(await page.evaluate(() => document.activeElement.matches('#menu [role=menuitem]:last-child')))
     await page.keyboard.press('Escape')
-    assert.ok(await page.evaluate(() => document.querySelector('#menu').hidden && document.activeElement.matches('.tile')))
+    assert.ok(
+      await page.evaluate(() => document.querySelector('#menu').hidden && document.activeElement.matches('.tile'))
+    )
 
     // Screen readers hear the chosen option
     await page.click('#gear')
@@ -118,7 +155,12 @@ test('edge cases', { skip: !chromium && 'playwright not installed', timeout: 600
     await page.evaluate(async () => (await import('./js/store.js')).save({ flow: 'row' }))
     assert.ok(await page.evaluate(() => document.querySelector('.tile[data-id]').offsetWidth >= 150))
     await page.setViewportSize({ width: 1600, height: 900 })
-    assert.strictEqual(await page.evaluate(() => getComputedStyle(document.getElementById('links')).gridTemplateColumns.split(' ').length), 6)
+    assert.strictEqual(
+      await page.evaluate(
+        () => getComputedStyle(document.getElementById('links')).gridTemplateColumns.split(' ').length
+      ),
+      6
+    )
 
     // Opening a tab writes nothing to storage
     const quiet = await open(() => {

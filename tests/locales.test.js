@@ -14,14 +14,18 @@ for (const lang of langs) {
   test(`${lang}: same keys and placeholders as English`, () => {
     const messages = readMessages(lang)
     assert.deepStrictEqual(Object.keys(messages).sort(), Object.keys(en).sort())
-    for (const key in en) assert.strictEqual(placeholders(messages[key].message), placeholders(en[key].message), `${lang}.${key}`)
+    for (const key in en)
+      assert.strictEqual(placeholders(messages[key].message), placeholders(en[key].message), `${lang}.${key}`)
     for (const key in messages) assert.ok(messages[key].message.trim(), `${lang}.${key} is empty`)
   })
 }
 
 test('every key used by the page and scripts exists', () => {
   const html = fs.readFileSync(path.join(ext, 'newtab.html'), 'utf8')
-  const js = fs.readdirSync(path.join(ext, 'js')).map(file => fs.readFileSync(path.join(ext, 'js', file), 'utf8')).join('\n')
+  const js = fs
+    .readdirSync(path.join(ext, 'js'))
+    .map(file => fs.readFileSync(path.join(ext, 'js', file), 'utf8'))
+    .join('\n')
   const used = new Set([
     ...[...html.matchAll(/data-i18n(?:-title|-ph|-label)?="(\w+)"/g)].map(match => match[1]),
     ...[...js.matchAll(/\bt\('(\w+)'/g)].map(match => match[1])

@@ -12,6 +12,15 @@ Simple purpose, simple architecture, simple design, simple code. Every change sh
 - **One material.** Every surface uses the `.g` Liquid Glass class (`.g.solid` where text must stay readable). Don't add new surface styles.
 - **Ask before big changes.** Layout, flows, new settings and new permissions are the owner's call.
 
+## Code style
+
+- No semicolons; a line that starts with `(`, `[` or `` ` `` begins with `;`.
+- Names say what a value is, callback parameters too (`bookmark`, not `n`). Known conventions stay: `i`, `err`, `$`, `h()` and `t()`.
+- `??` for defaults when `0`, `''` or `false` are valid values; `||` only when they aren't.
+- JSDoc on exported functions; comments only for decisions the code can't show.
+- Guard clauses (early `return`) instead of nested `if`s.
+- Formatting follows `.prettierrc.json`: `npx prettier --write "ext/**/*.js" tests` (Prettier isn't a dependency; nothing runs it automatically).
+
 ## Load order
 
 | File | When | Job |

@@ -12,7 +12,7 @@ export const onLost = listener => (folderLost = listener)              // folder
 const isFolder = node => node && !node.url
 export const hostOf = url => { try { return new URL(url).hostname.replace(/^www\./, '') } catch { return url } }
 export const fixUrl = input => {                            // only addresses a tile can show; "localhost:3000" is a host, not a scheme
-  let address = (input || '').trim()
+  let address = (input ?? '').trim()
   if (!address || /\s/.test(address)) return ''
   if (!/^[a-z][\w+.-]*:(?!\d)/i.test(address)) address = 'https://' + address
   try {
@@ -59,7 +59,7 @@ export async function createFolder(seedWithTopSites) {                    // "Ot
   if (existing) { await useFolder(existing); return refresh() }
   const roots = (await chrome.bookmarks.getTree())[0].children
   const otherBookmarks = roots.filter(root => root.folderType === 'other').sort((first, second) => second.syncing - first.syncing)[0]
-    || roots.find(root => root.id === '2') || roots[roots.length > 1 ? 1 : 0]
+    ?? roots.find(root => root.id === '2') ?? roots[roots.length > 1 ? 1 : 0]
   const folder = await chrome.bookmarks.create({ parentId: otherBookmarks.id, title: 'Flit' })
   let topSites = []
   if (seedWithTopSites) {                                           // read once, then the access is given back
@@ -67,7 +67,7 @@ export async function createFolder(seedWithTopSites) {                    // "Ot
     chrome.permissions.remove({ permissions: ['topSites'] }).catch(() => {})
   }
   for (const site of topSites.filter(topSite => fixUrl(topSite.url)).slice(0, 8))
-    await chrome.bookmarks.create({ parentId: folder.id, title: String(site.title || '').slice(0, 300), url: fixUrl(site.url) }).catch(() => {})
+    await chrome.bookmarks.create({ parentId: folder.id, title: String(site.title ?? '').slice(0, 300), url: fixUrl(site.url) }).catch(() => {})
   await useFolder(folder)
   await refresh()
 }
@@ -102,7 +102,7 @@ const openUrl = url => (settings.newTab ? chrome.tabs.create({ url }) : isWebUrl
 /* Add / edit dialog */
 const linkDialog = $('#dlg'), titleField = linkDialog.querySelector('[name=title]'), urlField = linkDialog.querySelector('[name=url]')
 export function openLinkDialog(link) {
-  titleField.value = link?.title || ''; urlField.value = link?.url || ''
+  titleField.value = link?.title ?? ''; urlField.value = link?.url ?? ''
   linkDialog.returnValue = ''
   linkDialog.onclose = async () => {
     if (linkDialog.returnValue !== 'ok') return

@@ -40,7 +40,7 @@ const startToastTimer = () => { clearTimeout(toastTimer); toastTimer = setTimeou
 export function toast(message, actionLabel, action, duration = 4500) {
   const actionButton = toastEl.querySelector('button')
   toastEl.querySelector('span').textContent = message
-  actionButton.hidden = !actionLabel; actionButton.textContent = actionLabel || ''
+  actionButton.hidden = !actionLabel; actionButton.textContent = actionLabel ?? ''
   actionButton.onclick = () => { toastEl.hidden = true; runAction(action) }
   toastEl.hidden = false
   toastDuration = duration; startToastTimer()
@@ -56,7 +56,7 @@ export function menu(x, y, items) {           // items: [label, action, classNam
   menuEl.replaceChildren(...items.map(item => {
     if (!item) return h('hr')
     const [label, action, className] = item
-    const button = h('button', { textContent: label, className: className || '', onclick: () => { hideMenu(true); runAction(action) } })
+    const button = h('button', { textContent: label, className: className ?? '', onclick: () => { hideMenu(true); runAction(action) } })
     button.setAttribute('role', 'menuitem')
     return button
   }))

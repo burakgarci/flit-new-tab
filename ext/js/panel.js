@@ -10,7 +10,7 @@ const FLIT = window.FLIT, panel = $('#panel')
 let category = 'bg', bgTab = settings.bg.mode
 
 export function open(requestedCategory) {
-  category = requestedCategory || category; bgTab = settings.bg.mode
+  category = requestedCategory ?? category; bgTab = settings.bg.mode
   if (!panel.open) panel.show()
   updatePanel(); fillFolderList()
 }
@@ -105,7 +105,7 @@ async function fillFolderList() {
     if (node.url) return
     const path = parentPath ? `${parentPath} / ${node.title}` : node.title
     if (node.parentId && node.parentId !== '0') folderOptions.push([node.id, path])
-    walk(node.children || [], node.parentId === '0' ? node.title : path)
+    walk(node.children ?? [], node.parentId === '0' ? node.title : path)
   })
   walk((await chrome.bookmarks.getTree())[0].children, '')
   $('#folder').replaceChildren(...folderOptions.map(([id, path]) => new Option(path, id, false, id === links.folderId)))

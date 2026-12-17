@@ -14,7 +14,7 @@
   const oneOf = (value, allowed, fallback) => (allowed.includes(value) ? value : fallback)
   const numberIn = (value, min, max, fallback) => (typeof value === 'number' && value >= min && value <= max ? value : fallback)
   const booleanOr = (value, fallback) => (typeof value === 'boolean' ? value : fallback)
-  const clean = (settings, bg = settings.bg || {}, defaultBg = defaults.bg) => ({
+  const clean = (settings, bg = settings.bg ?? {}, defaultBg = defaults.bg) => ({
     theme: oneOf(settings.theme, ['dark', 'light', 'system'], defaults.theme), density: oneOf(settings.density, ['compact', 'normal', 'wide'], defaults.density),
     cols: oneOf(settings.cols, [0, 2, 3, 4, 5, 6], defaults.cols), flow: oneOf(settings.flow, ['col', 'row'], defaults.flow), align: oneOf(settings.align, ['top', 'center', 'bottom'], defaults.align),
     icons: oneOf(settings.icons, ['normal', 'dim', 'mono'], defaults.icons), caps: oneOf(settings.caps, ['none', 'lower', 'upper'], defaults.caps),

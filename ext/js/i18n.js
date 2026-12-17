@@ -26,7 +26,7 @@ export async function loadLang() {                      // the latest call wins;
   wantedLang = langCode
   const [loaded, english] = await Promise.all([loadMessages(langCode), langCode === 'en' ? null : loadMessages('en')])
   if (wantedLang !== langCode) return
-  messages = loaded; englishMessages = english || loaded
+  messages = loaded; englishMessages = english ?? loaded
   document.documentElement.lang = langCode
   translate()
   document.dispatchEvent(new Event('flit:lang'))

@@ -35,7 +35,7 @@
     if (bg.mode !== 'image') { img.removeAttribute('srcset'); img.removeAttribute('src'); fill.removeAttribute('src'); img.classList.remove('on'); return }
     if (!imageSrc && /^(custom|bing)$/.test(bg.image)) return   // custom / bing come from IndexedDB (bg.js)
     const wallpaperUrl = `wallpapers/${bg.image}.webp`
-    if (img.getAttribute('src') === (imageSrc || wallpaperUrl)) return
+    if (img.getAttribute('src') === (imageSrc ?? wallpaperUrl)) return
     img.classList.remove('on')
     img.onload = () => img.classList.add('on')
     if (imageSrc) { img.removeAttribute('srcset'); fill.src = imageSrc }
@@ -43,7 +43,7 @@
       img.srcset = `wallpapers/2560/${bg.image}.webp 2560w, ${wallpaperUrl} 3840w`
       fill.src = `wallpapers/thumbs/${bg.image}.webp`
     }
-    img.src = imageSrc || wallpaperUrl
+    img.src = imageSrc ?? wallpaperUrl
   }
 
   let cachedLinks = null

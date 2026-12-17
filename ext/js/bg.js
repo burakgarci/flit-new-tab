@@ -110,7 +110,7 @@ function fillCreditCard(credit) {
     return link
   }
   creditCard.replaceChildren(
-    h('img', { className: 'shot', src: credit.thumb() || '', alt: '' }),
+    h('img', { className: 'shot', src: credit.thumb() ?? '', alt: '' }),
     h('div', { className: 'meta' }, h('strong', { textContent: credit.name }), h('span', { textContent: credit.user ? `@${credit.user} · ${credit.by}` : credit.by })),
     credit.loc && h('div', { className: 'loc', title: credit.loc }, icon(ICONS.pin), h('span', { textContent: credit.loc })),
     h('div', { className: 'acts' },

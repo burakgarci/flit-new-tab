@@ -19,14 +19,28 @@ const withStore = async (mode, operation) => {
   const transaction = (await openDb()).transaction('kv', mode), request = operation(transaction.objectStore('kv'))
   return new Promise((resolve, reject) => { transaction.oncomplete = () => resolve(request.result); transaction.onerror = () => reject(transaction.error) })
 }
+/**
+ * @param {string} key - "custom" or "bing".
+ * @returns {Promise<object | null>} The stored record, or null.
+ */
 export const getRecord = key => withStore('readonly', store => store.get(key)).catch(() => null)
+/**
+ * @param {string} key - "custom" or "bing".
+ * @param {object} value - At least { blob }.
+ * @returns {Promise<void>}
+ */
 export const putRecord = (key, value) => withStore('readwrite', store => store.put(value, key))
 const usesStoredImage = () => settings.bg.mode === 'image' && /^(custom|bing)$/.test(settings.bg.image)
 const notifyBackgroundChanged = () => document.dispatchEvent(new Event('flit:bg'))
 const notifyImagesChanged = () => document.dispatchEvent(new Event('flit:imgs'))   // your image or Bing's was replaced
 
 let storedImageKey = null
-export async function showStoredImage(imageChanged) {                 // imageChanged: the stored image itself changed
+/**
+ * Shows your own image or Bing's when the settings use one.
+ * @param {boolean} [imageChanged] - The stored image itself changed, so it is read again.
+ * @returns {Promise<void>}
+ */
+export async function showStoredImage(imageChanged) {
   if (!usesStoredImage()) return
   if (!imageChanged && storedImageUrl && storedImageKey === settings.bg.image) return FLIT.paintBackground(settings, storedImageUrl)
   const record = await getRecord(settings.bg.image)
@@ -36,13 +50,34 @@ export async function showStoredImage(imageChanged) {                 // imageCh
   FLIT.paintBackground(settings, storedImageUrl)
   notifyBackgroundChanged()
 }
+/**
+ * Repaints the background and the photo credit from the current settings.
+ * @param {boolean} [imageChanged] - The stored image itself changed.
+ * @returns {Promise<void>}
+ */
 export async function showBackground(imageChanged) {
   if (!usesStoredImage() && storedImageUrl) { URL.revokeObjectURL(storedImageUrl); storedImageUrl = storedImageKey = null }
   FLIT.paintBackground(settings); await showStoredImage(imageChanged); showCredit(); notifyBackgroundChanged()
 }
+/**
+ * Saves a background choice and shows it.
+ * @param {object} bg - Partial `bg` settings.
+ * @param {boolean} [imageChanged]
+ */
 export const pickBackground = (bg, imageChanged) => { save({ bg }); showBackground(imageChanged) }
 
+/**
+ * Asks before using a dropped or pasted image as the background.
+ * @param {Blob} file
+ * @returns {Promise<void>}
+ */
 export const askUseAsBackground = async file => { if (await ask(t('setAsBg'), t('use'))) setCustomImage(file) }
+/**
+ * Stores an image as your own background, scaled down to 4K WebP if it is large.
+ * @param {Blob} file
+ * @param {boolean} [useNow=true] - Also switch the background to it.
+ * @returns {Promise<void>}
+ */
 export async function setCustomImage(file, useNow = true) {
   let blob = file
   try {
@@ -61,7 +96,12 @@ export async function setCustomImage(file, useNow = true) {
 }
 const anonymousRequest = () => ({ credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15000) })   // nothing about the user goes with it
 const BING_FAILED_AT = 'flit:bingFail'
-export async function fetchBingImage(userAsked) {                        // once a day; the new image shows on the next tab
+/**
+ * Downloads Bing's image of the day once a day, if the permission was given. The new image shows on the next tab.
+ * @param {boolean} [userAsked] - Skip the one-hour wait after a failure.
+ * @returns {Promise<boolean>} Whether today's image is stored.
+ */
+export async function fetchBingImage(userAsked) {
   if (!(await chrome.permissions.contains(BING))) return false
   const record = await getRecord('bing'), today = new Date().toDateString()
   if (record?.day === today) return true
@@ -94,6 +134,10 @@ async function currentCredit() {
   return wallpaper?.username && { name: wallpaper.author, user: wallpaper.username, page: wallpaper.page, loc: wallpaper.location, by: 'Unsplash',
     thumb: () => wallpaper.thumb, file: () => `wallpapers/${wallpaper.id}.webp`, fileName: `flit-${wallpaper.id}.webp` }
 }
+/**
+ * Shows or hides the photo credit for the current background.
+ * @returns {Promise<void>}
+ */
 export async function showCredit() {
   const credit = await currentCredit()
   creditButton.hidden = !credit; creditCard.hidden = true

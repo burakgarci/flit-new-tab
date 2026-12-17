@@ -9,12 +9,18 @@ import * as background from './bg.js'
 const FLIT = window.FLIT, panel = $('#panel')
 let category = 'bg', bgTab = settings.bg.mode
 
+/**
+ * @param {string | null} [requestedCategory] - Section to show; the last one if omitted.
+ */
 export function open(requestedCategory) {
   category = requestedCategory ?? category; bgTab = settings.bg.mode
   if (!panel.open) panel.show()
   updatePanel(); fillFolderList()
 }
 export const close = () => panel.open && panel.close()
+/**
+ * @param {string | null} [requestedCategory]
+ */
 export const toggle = requestedCategory => (panel.open ? close() : open(requestedCategory))
 panel.addEventListener('close', () => location.hash && history.replaceState(null, '', location.pathname))
 panel.querySelector('[data-close]').onclick = close

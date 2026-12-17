@@ -7,10 +7,22 @@ import { askUseAsBackground } from './bg.js'
 const FLIT = window.FLIT, MIME = 'application/x-flit'
 export let folderId = null, bookmarks = []
 let folderLost = () => {}
-export const onLost = listener => (folderLost = listener)              // folder deleted and no other found
+/**
+ * @param {() => void} listener - Called when the folder is gone and no other is found.
+ */
+export const onLost = listener => (folderLost = listener)
 
 const isFolder = node => node && !node.url
+/**
+ * @param {string} url
+ * @returns {string} The host without "www.", or the input if it isn't a URL.
+ */
 export const hostOf = url => { try { return new URL(url).hostname.replace(/^www\./, '') } catch { return url } }
+/**
+ * Turns typed or pasted text into an address a tile can show.
+ * @param {string} input - "example.com", "localhost:3000", a full URL, …
+ * @returns {string} The URL, or '' if it can't be a tile.
+ */
 export const fixUrl = input => {                            // only addresses a tile can show; "localhost:3000" is a host, not a scheme
   let address = (input ?? '').trim()
   if (!address || /\s/.test(address)) return ''
@@ -21,7 +33,13 @@ export const fixUrl = input => {                            // only addresses a 
     return /^https?:$/.test(url.protocol) && !/[.[]/.test(host) && host !== 'localhost' ? '' : url.href
   } catch { return '' }
 }
+/**
+ * @returns {Array<{ id: string, index: number, title: string, url: string }>} The folder's links, as cached and drawn.
+ */
 export const linkList = () => bookmarks.map(({ id, index, title, url }) => ({ id, index, title, url }))
+/**
+ * Redraws the tiles once the folder is known.
+ */
 export const render = () => folderId && FLIT.render(linkList(), true)   // before loadFolder() the cached tiles stay
 
 async function findFolder() {
@@ -34,12 +52,21 @@ async function findFolder() {
   }
   return null
 }
+/**
+ * Makes this the folder Flit shows and remembers it.
+ * @param {chrome.bookmarks.BookmarkTreeNode} folder
+ * @returns {Promise<void>}
+ */
 export async function useFolder(folder) {                    // write only on change: sync allows 120 writes a minute
   folderId = folder.id
   const [{ folderId: storedId }, { folderName }] = await Promise.all([chrome.storage.local.get('folderId'), chrome.storage.sync.get('folderName')])
   if (storedId !== folder.id) await chrome.storage.local.set({ folderId: folder.id })
   if (folderName !== folder.title) await chrome.storage.sync.set({ folderName: folder.title })
 }
+/**
+ * Reads the folder again and redraws if the links changed.
+ * @returns {Promise<void>}
+ */
 export async function refresh() {
   const children = folderId && (await chrome.bookmarks.getChildren(folderId).catch(() => null))
   if (!children) { if (!(await loadFolder())) folderLost(); return }
@@ -47,14 +74,23 @@ export async function refresh() {
   const json = JSON.stringify(linkList())
   if (json !== localStorage.getItem('flit:links')) { localStorage.setItem('flit:links', json); render() }
 }
-export async function loadFolder() {                          // returns the folder, or null
+/**
+ * Finds the folder and shows its links.
+ * @returns {Promise<chrome.bookmarks.BookmarkTreeNode | null>} The folder, or null if none was found.
+ */
+export async function loadFolder() {
   const folder = await findFolder()
   if (!folder) { folderId = null; bookmarks = []; localStorage.removeItem('flit:links'); FLIT.render([], false); return null }
   await useFolder(folder)
   await refresh()
   return folder
 }
-export async function createFolder(seedWithTopSites) {                    // "Other bookmarks" › Flit, filled with top sites if allowed
+/**
+ * Creates "Flit" under Other bookmarks, unless a folder already exists.
+ * @param {boolean} seedWithTopSites - Fill it with up to 8 most visited sites.
+ * @returns {Promise<void>}
+ */
+export async function createFolder(seedWithTopSites) {
   const existing = await findFolder()                      // a retry, or another tab got there first
   if (existing) { await useFolder(existing); return refresh() }
   const roots = (await chrome.bookmarks.getTree())[0].children
@@ -71,7 +107,12 @@ export async function createFolder(seedWithTopSites) {                    // "Ot
   await useFolder(folder)
   await refresh()
 }
-export async function offerLegacyRename(folder) {                       // v1 users: their "btab" folder keeps working
+/**
+ * v1 users keep their "btab" folder working; this offers, once, to rename it to "Flit".
+ * @param {chrome.bookmarks.BookmarkTreeNode | null} folder
+ * @returns {Promise<void>}
+ */
+export async function offerLegacyRename(folder) {
   if (folder?.title !== 'btab' || (await chrome.storage.local.get('legacyNote')).legacyNote) return
   chrome.storage.local.set({ legacyNote: 1 })
   toast(t('legacyFound'), t('renameToFlit'), () => chrome.bookmarks.update(folder.id, { title: 'Flit' }), 12000)
@@ -87,6 +128,11 @@ chrome.bookmarks.onMoved.addListener((id, move) => (id === folderId ? refreshSoo
 chrome.bookmarks.onChildrenReordered.addListener(id => isOurFolder(id) && refreshSoon())
 chrome.bookmarks.onImportEnded.addListener(refreshSoon)
 
+/**
+ * @param {string} url - Already checked with fixUrl().
+ * @param {string} title - The host is used when empty.
+ * @returns {Promise<void>}
+ */
 export async function addLink(url, title) {
   if (!folderId) return
   try { await chrome.bookmarks.create({ parentId: folderId, url, title: title || hostOf(url) }); toast(t('added')) }
@@ -101,6 +147,10 @@ const openUrl = url => (settings.newTab ? chrome.tabs.create({ url }) : isWebUrl
 
 /* Add / edit dialog */
 const linkDialog = $('#dlg'), titleField = linkDialog.querySelector('[name=title]'), urlField = linkDialog.querySelector('[name=url]')
+/**
+ * Opens the add / edit dialog.
+ * @param {chrome.bookmarks.BookmarkTreeNode} [link] - The link to edit; omit to add one.
+ */
 export function openLinkDialog(link) {
   titleField.value = link?.title ?? ''; urlField.value = link?.url ?? ''
   linkDialog.returnValue = ''

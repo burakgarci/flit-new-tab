@@ -14,6 +14,10 @@ function updateText() {
 }
 document.addEventListener('flit:lang', updateText)
 
+/**
+ * Shows the welcome screen.
+ * @param {chrome.bookmarks.BookmarkTreeNode | null} folder - A folder found from before, or null to create one.
+ */
 export function show(folder) {
   foundFolder = folder
   updateText()

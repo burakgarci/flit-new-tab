@@ -25,11 +25,21 @@
       fit: oneOf(bg.fit, ['cover', 'contain', 'center'], defaultBg.fit), dim: numberIn(bg.dim, 0, 0.7, defaultBg.dim), blur: numberIn(bg.blur, 0, 24, defaultBg.blur) }
   })
   const objectOrEmpty = value => (value && typeof value === 'object' && !Array.isArray(value) ? value : {})
+  /**
+   * Merges a settings patch into a base and keeps only known keys with valid values.
+   * @param {object} base - Current or default settings.
+   * @param {object} patch - Partial settings; `bg` is merged one level deep.
+   * @returns {object} Clean, complete settings.
+   */
   const merge = (base, patch) => clean({ ...objectOrEmpty(base), ...objectOrEmpty(patch), bg: { ...objectOrEmpty(objectOrEmpty(base).bg), ...objectOrEmpty(objectOrEmpty(patch).bg) } })
   let settings = null
   try { settings = JSON.parse(localStorage.getItem('flit:s')) } catch {}
   settings = merge(defaults, settings)
   const root = document.documentElement
+  /**
+   * Puts the settings that change looks on <html> as data attributes and CSS variables.
+   * @param {object} settings
+   */
   const apply = settings => {
     const light = settings.theme === 'light' || (settings.theme === 'system' && matchMedia('(prefers-color-scheme: light)').matches)
     Object.assign(root.dataset, { theme: light ? 'light' : 'dark', density: settings.density, cols: settings.cols, flow: settings.flow, align: settings.align, icons: settings.icons, caps: settings.caps, fit: settings.bg.fit })

@@ -5,7 +5,16 @@
   const hostOf = url => { try { return new URL(url).hostname.replace(/^www\./, '') } catch { return url } }
 
   FLIT.SAFE_PROTOCOL = /^(https?|file|ftp|chrome|edge|brave|vivaldi|opera|about):$/i   // never javascript:, data:, blob:
+  /**
+   * @param {string} url
+   * @returns {boolean} Whether a tile may link to this address.
+   */
   FLIT.isSafeUrl = url => { try { return FLIT.SAFE_PROTOCOL.test(new URL(url).protocol) } catch { return false } }
+  /**
+   * Builds the tile for one link.
+   * @param {{ id: string, index: number, title: string, url: string }} link
+   * @returns {HTMLAnchorElement}
+   */
   FLIT.tile = link => {
     const tile = document.createElement('a')
     tile.className = 'tile g'; tile.href = link.url; tile.draggable = true
@@ -16,6 +25,11 @@
     tile.append(favicon, label)
     return tile
   }
+  /**
+   * Replaces the tiles with these links.
+   * @param {object[]} links - Links as FLIT.tile takes them.
+   * @param {boolean} [folderKnown=true] - The folder exists, so an empty list shows a faint "+".
+   */
   FLIT.render = (links, folderKnown = true) => {
     const nav = document.getElementById('links')
     nav.replaceChildren(...links.map(FLIT.tile))
@@ -27,6 +41,11 @@
     }
   }
 
+  /**
+   * Paints the background the settings ask for.
+   * @param {object} settings
+   * @param {string} [imageSrc] - Object URL of a stored image (your own or Bing's); bundled wallpapers need none.
+   */
   FLIT.paintBackground = (settings, imageSrc) => {
     const bgLayer = document.getElementById('bg'), img = document.getElementById('bg-img'), fill = document.getElementById('bg-fill')
     const bg = settings.bg
